@@ -1,8 +1,11 @@
-name: My First Workflow
+name: CI/CD Pipeline
 
 on:
   push:
-    branches:[main]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -11,7 +14,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check require files
+      - name: Check files
         run: |
           test -f index.html
+          test -f style.css
+          test -f script.js
 
+      - name: Validate JavaScript
+        run: node --check script.js
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy website
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          scp -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -i ~/.ssh/deploy_key \
+              index.html style.css script.js \
+              "ci-deploy@$VM_HOST:/var/www/html/ci-cd-demo/"
