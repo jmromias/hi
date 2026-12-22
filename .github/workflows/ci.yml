@@ -11,5 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test Workflow
-        run: echo "hello, I am CI/CD"
+      - name: Check require files
+        run: |
+          test -f index.html
+
